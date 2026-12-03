@@ -1,0 +1,21 @@
+{
+  "manifestVersion": 5,
+  "id": "com.walter.nest-length-sync",
+  "name": "嵌套时长同步",
+  "version": "1.0.0",
+  "main": "index.html",
+  "host": {
+    "app": "premierepro",
+    "minVersion": "26.0.0"
+  },
+  "entrypoints": [
+    {
+      "type": "panel",
+      "id": "nestLengthSync",
+      "label": { "default": "嵌套时长同步" },
+      "minimumSize": { "width": 238, "height": 90 },
+      "preferredDockedSize": { "width": 265, "height": 106 },
+      "preferredFloatingSize": { "width": 306, "height": 116 }
+    }
+  ]
+}
