@@ -1,6 +1,17 @@
 const { selectNest } = require('./sync.js');
+const { planCompact } = require('./compact.js');
 
 const ticks = time => BigInt(time.ticks);
+
+async function readRange(item) {
+  const [start, end] = await Promise.all([item.getStartTime(), item.getEndTime()]);
+  return { start: ticks(start), end: ticks(end) };
+}
+
+async function hasSelection(sequence) {
+  const selection = await sequence.getSelection();
+  return selection ? (await selection.getTrackItems()).length > 0 : false;
+}
 
 async function readTimeline(ppro, sequence, sources, readSelection = false) {
   const timeline = { name: sequence.name, tracks: [], captionEnd: 0n };
@@ -18,17 +29,16 @@ async function readTimeline(ppro, sequence, sources, readSelection = false) {
       const track = { label, timeline, raw, clips: [] };
       const items = await raw.getTrackItems(clipType, false);
       track.clips = await Promise.all(items.map(async item => {
-        const [source, start, end] = await Promise.all([
-          item.getProjectItem(), item.getStartTime(), item.getEndTime()
+        const [source, range] = await Promise.all([
+          sources ? item.getProjectItem() : null, readRange(item)
         ]);
         const id = source?.getId();
-        const sourceId = sources.has(id) ? id : null;
+        const sourceId = sources?.has(id) ? id : null;
         return {
           raw: item,
           track,
           sourceId,
-          start: ticks(start),
-          end: ticks(end),
+          ...range,
           inPoint: sourceId ? ticks(await item.getInPoint()) : 0n,
           selected: readSelection ? await item.getIsSelected() : false
         };
@@ -51,6 +61,8 @@ async function readTimeline(ppro, sequence, sources, readSelection = false) {
 }
 
 async function readNest(ppro, project, outer) {
+  if (!(await hasSelection(outer))) throw new Error('请在时间轴上选中一段嵌套剪辑。');
+
   const records = await Promise.all((await project.getSequences()).map(async sequence => {
     const item = await sequence.getProjectItem();
     return [item.getId(), sequence];
@@ -74,7 +86,7 @@ async function readNest(ppro, project, outer) {
   return { targets, children, name: sources.get(sourceId).name };
 }
 
-async function applyEdits(ppro, project, edits) {
+async function applyEdits(ppro, project, edits, onReady) {
   for (const { clip, end } of edits) {
     const [speed, reversed] = await Promise.all([clip.raw.getSpeed(), clip.raw.isSpeedReversed()]);
     if (speed !== 1 || reversed) {
@@ -91,6 +103,7 @@ async function applyEdits(ppro, project, edits) {
       }
     }
   }
+  onReady?.();
   let applied;
   project.lockedAccess(() => {
     applied = project.executeTransaction(compound => {
@@ -113,4 +126,60 @@ async function applyEdits(ppro, project, edits) {
   }
 }
 
-module.exports = { readNest, applyEdits };
+async function compactSelection(ppro, project, sequence, onReady) {
+  if (!(await hasSelection(sequence))) return null;
+
+  const timeline = await readTimeline(ppro, sequence, null, true);
+  const clips = timeline.tracks.flatMap(track => track.clips);
+  const selected = clips.filter(clip => clip.selected);
+  if (!selected.length) return null;
+  const obstacles = clips.filter(clip => !clip.selected);
+  const { CLIP, TRANSITION } = ppro.Constants.TrackItemType;
+
+  for (const track of timeline.tracks) {
+    const items = await track.raw.getTrackItems(TRANSITION, false);
+    for (const item of items) {
+      const transition = await readRange(item);
+      obstacles.push(transition);
+      for (const clip of track.clips) {
+        if (clip.selected && transition.start <= clip.end && transition.end >= clip.start) {
+          clip.hasTransition = true;
+        }
+      }
+    }
+  }
+  const captionCount = await sequence.getCaptionTrackCount();
+  for (let index = 0; index < captionCount; index++) {
+    const track = await sequence.getCaptionTrack(index);
+    for (const item of await track.getTrackItems(CLIP, false)) obstacles.push(await readRange(item));
+  }
+  const { moves, hasGaps } = planCompact(selected, obstacles, timeline.frame);
+  if (!moves.length) return { moved: 0, hasGaps };
+
+  onReady?.();
+  let applied;
+  project.lockedAccess(() => {
+    applied = project.executeTransaction(compound => {
+      // A move acts on one track item. Submit each selected item once, in timeline order.
+      const actions = moves.map(({ clip, offset }) =>
+        clip.raw.createMoveAction(ppro.TickTime.createWithTicks(offset.toString()))
+      );
+      for (const action of actions) {
+        if (compound.addAction(action) === false) throw new Error('Premiere 拒绝了片段移动。');
+      }
+    }, '收拢选中片段');
+  });
+  if (applied === false) throw new Error('Premiere 未完成收拢。请检查时间轴。');
+
+  const offsets = new Map(moves.map(({ clip, offset }) => [clip, offset]));
+  for (const clip of clips) {
+    const { start, end } = await readRange(clip.raw);
+    const offset = offsets.get(clip) ?? 0n;
+    if (start !== clip.start + offset || end !== clip.end + offset) {
+      throw new Error('Premiere 返回的片段位置与预期不一致，请撤销本次收拢。');
+    }
+  }
+  return { moved: moves.length, hasGaps };
+}
+
+module.exports = { readNest, applyEdits, compactSelection };

@@ -2,15 +2,17 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <title>嵌套时长同步</title>
+  <title>PR 剪辑工具箱</title>
   <style>
     body { margin: 14px; }
+    sp-button { display: block; margin-bottom: 7px; }
     #status { display: block; margin: 9px 0 0; }
   </style>
 </head>
 <body>
   <sp-button id="sync" variant="cta">同步时长</sp-button>
-  <sp-body id="status" size="s" role="status">在外层时间轴选中一段嵌套剪辑。</sp-body>
+  <sp-button id="compact" variant="cta">收拢选中片段</sp-button>
+  <sp-body id="status" size="s" role="status">请先在时间轴上选择剪辑。</sp-body>
   <script src="panel.js"></script>
 </body>
 </html>
