@@ -4,15 +4,49 @@
   <meta charset="utf-8">
   <title>PR 剪辑工具箱</title>
   <style>
-    body { margin: 14px; }
-    sp-button { display: block; margin-bottom: 7px; }
+    html, body { height: 100%; }
+    body { box-sizing: border-box; margin: 0; padding: 14px; overflow-y: auto; }
+    .action-button {
+      display: block;
+      min-width: 0;
+      height: 32px;
+      margin-bottom: 7px;
+    }
+    .action-button, .action-label {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .action-label { display: block; min-width: 0; max-width: 100%; }
     #status { display: block; margin: 9px 0 0; }
+    .clip-editing { padding-top: 6px; border-top: 1px solid #363638; }
+    .section-label { display: block; margin-bottom: 4px; color: #bcbcc1; font-size: 11px; font-weight: bold; }
+    .navigation-buttons { display: flex; flex-wrap: wrap; margin: 0 -3px; }
+    .navigation-button {
+      flex: 1 0 32px;
+      min-width: 0;
+      height: 32px;
+      margin: 0 3px 6px;
+      padding: 0;
+      text-align: center;
+      font-size: 16px;
+    }
   </style>
 </head>
 <body>
-  <sp-button id="sync" variant="cta">同步时长</sp-button>
-  <sp-button id="compact" variant="cta">收拢选中片段</sp-button>
-  <sp-body id="status" size="s" role="status">请先在时间轴上选择剪辑。</sp-body>
+  <div role="group" aria-label="序列导航">
+    <sp-body class="section-label" size="s">序列导航</sp-body>
+    <div class="navigation-buttons">
+      <sp-button id="previous-sequence" class="navigation-button" variant="cta" aria-label="上一个序列" title="上一个序列" disabled>←</sp-button>
+      <sp-button id="next-sequence" class="navigation-button" variant="cta" aria-label="下一个序列" title="下一个序列" disabled>→</sp-button>
+    </div>
+  </div>
+  <div class="clip-editing" role="group" aria-label="片段编辑">
+    <sp-body class="section-label" size="s">片段编辑</sp-body>
+    <sp-button id="sync" class="action-button" variant="secondary" title="同步时长"><span class="action-label">同步时长</span></sp-button>
+    <sp-button id="compact" class="action-button" variant="secondary" title="收拢片段"><span class="action-label">收拢片段</span></sp-button>
+    <sp-body id="status" size="s" role="status">请先在时间轴上选择剪辑。</sp-body>
+  </div>
   <script src="panel.js"></script>
 </body>
 </html>

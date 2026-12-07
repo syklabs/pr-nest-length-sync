@@ -163,7 +163,7 @@ async function compactSelection(ppro, project, sequence, onReady) {
       for (const action of actions) {
         if (compound.addAction(action) === false) throw new Error('Premiere 拒绝了片段移动。');
       }
-    }, '收拢选中片段');
+    }, '收拢片段');
   });
   if (applied === false) throw new Error('Premiere 未完成收拢。请检查时间轴。');
 
