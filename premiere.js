@@ -34,13 +34,19 @@ async function readTimeline(ppro, sequence, sources, readSelection = false) {
         ]);
         const id = source?.getId();
         const sourceId = sources?.has(id) ? id : null;
+        const selected = readSelection ? await item.getIsSelected() : false;
+        const [inPoint, speed, reversed] = sourceId && (!readSelection || selected)
+          ? await Promise.all([item.getInPoint(), item.getSpeed(), item.isSpeedReversed()])
+          : [null, 1, false];
         return {
           raw: item,
           track,
           sourceId,
           ...range,
-          inPoint: sourceId ? ticks(await item.getInPoint()) : 0n,
-          selected: readSelection ? await item.getIsSelected() : false
+          inPoint: inPoint ? ticks(inPoint) : 0n,
+          speed,
+          reversed,
+          selected
         };
       }));
       timeline.tracks.push(track);
@@ -88,10 +94,6 @@ async function readNest(ppro, project, outer) {
 
 async function applyEdits(ppro, project, edits, onReady) {
   for (const { clip, end } of edits) {
-    const [speed, reversed] = await Promise.all([clip.raw.getSpeed(), clip.raw.isSpeedReversed()]);
-    if (speed !== 1 || reversed) {
-      throw new Error(`${clip.track.timeline.name} · ${clip.track.label}：请先恢复正常播放速度。`);
-    }
     const transitions = await clip.track.raw.getTrackItems(ppro.Constants.TrackItemType.TRANSITION, false);
     const left = end < clip.end ? end : clip.end;
     const right = end > clip.end ? end : clip.end;
@@ -117,10 +119,12 @@ async function applyEdits(ppro, project, edits, onReady) {
   if (applied === false) throw new Error('Premiere 未执行同步。请检查目标轨道。');
 
   for (const { clip, end } of edits) {
-    const [start, actual, inPoint] = await Promise.all([
-      clip.raw.getStartTime(), clip.raw.getEndTime(), clip.raw.getInPoint()
+    const [start, actual, inPoint, speed, reversed] = await Promise.all([
+      clip.raw.getStartTime(), clip.raw.getEndTime(), clip.raw.getInPoint(),
+      clip.raw.getSpeed(), clip.raw.isSpeedReversed()
     ]);
-    if (ticks(actual) !== end || ticks(start) !== clip.start || ticks(inPoint) !== clip.inPoint) {
+    if (ticks(actual) !== end || ticks(start) !== clip.start || ticks(inPoint) !== clip.inPoint
+        || speed !== clip.speed || reversed !== clip.reversed) {
       throw new Error('Premiere 未能确认本次修剪。请检查时间轴，必要时撤销。');
     }
   }

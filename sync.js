@@ -19,13 +19,20 @@ function planSync(targets, children) {
   const ends = new Map();
 
   function resize(clip, sourceEnd) {
-    const { track } = clip;
+    const { track, speed } = clip;
     const frame = track.timeline.frame;
-    const duration = (sourceEnd - clip.inPoint) / frame * frame;
-    const end = clip.start + duration;
+    const where = `${track.timeline.name} · ${track.label}`;
+    if (!Number.isFinite(speed) || speed <= 0) {
+      throw new Error(`${where}：无法读取有效的播放速度。`);
+    }
+    const sourceDuration = sourceEnd - clip.inPoint;
+    // Compensate for floating-point error when a converted duration is on a frame boundary.
+    const frames = speed === 1 ? sourceDuration / frame
+      : BigInt(Math.floor(Number(sourceDuration) / Number(frame) / speed + 1e-8));
+    const end = clip.start + frames * frame;
     if (end === clip.end) return clip.end;
 
-    const where = `${track.timeline.name} · ${track.label}`;
+    if (clip.reversed) throw new Error(`${where}：请先恢复正向播放。`);
     if (end <= clip.start) {
       throw new Error(`${where}：内层没有足够内容保留一帧。`);
     }
@@ -52,7 +59,7 @@ function planSync(targets, children) {
       if (end > updatedEnd) updatedEnd = end;
       if (clip.end > lastClipEnd) lastClipEnd = clip.end;
     }
-    if (!changed || (timeline.end > lastClipEnd && timeline.end > updatedEnd)) {
+    if ((!changed || timeline.end > lastClipEnd) && timeline.end > updatedEnd) {
       updatedEnd = timeline.end;
     }
     ends.set(sourceId, updatedEnd);
