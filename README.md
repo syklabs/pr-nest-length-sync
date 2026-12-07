@@ -1,6 +1,14 @@
 # PR 剪辑工具箱
 
-这是一个适用于 Premiere Pro 2026 的 UXP 面板，提供嵌套时长同步和收拢片段两个工具。项目使用 JavaScript、HTML 和 JSON，打包无需编译。
+这是一个适用于 Premiere Pro 2026 的 UXP 面板，提供序列导航、嵌套时长同步和收拢片段三个工具。项目使用 JavaScript、HTML 和 JSON，打包无需编译。
+
+## 序列导航
+
+面板按当前项目中序列的实际访问顺序记录历史。点击顶部「序列导航」中的 `←` 回到上一个访问过的序列，点击 `→` 前进到下一项。
+
+- 到达历史第一项时，左箭头置灰。到达最后一项时，右箭头置灰。没有历史或只有一项时，两个箭头都不可点击。
+- 回退后手动切换到另一个序列，会从当前位置继续记录，并清除原先可前进的记录。
+- 插件加载时从当前序列开始记录，切换项目后重新记录。
 
 ## 同步嵌套时长
 
@@ -30,10 +38,9 @@
 在自己的 Premiere 上使用时，可以直接加载源码。
 
 1. 完全退出 Premiere。
-2. 新建 `%APPDATA%\Adobe\UXP\Plugins\External\com.walter.pr-editing-toolbox_1.1.0`。缺少的上级目录可以一并新建。
-3. 将下表的六个源码文件放入此文件夹。目录名由 `manifest.json` 中的 `id` 和 `version` 通过下划线连接。
-4. 如果以前手动加载过旧版，将 `External` 中以 `com.walter.nest-length-sync_` 开头的旧文件夹移出。
-5. 重开 Premiere，在「窗口 → UXP 增效工具」里打开「PR 剪辑工具箱」。
+2. 新建 `%APPDATA%\Adobe\UXP\Plugins\External\com.walter.pr-editing-toolbox_1.2.0`。缺少的上级目录可以一并新建。
+3. 将项目全部源码文件放入此文件夹。目录名由 `manifest.json` 中的 `id` 和 `version` 通过下划线连接。
+4. 重开 Premiere，在「窗口 → UXP 增效工具」里打开「PR 剪辑工具箱」。
 
 [Adobe 社区的手动加载说明](https://community.adobe.com/bug-reports-733/in-premiere-pro-25-6-beta-my-uxp-plug-in-does-not-load-906630)
 
@@ -64,7 +71,7 @@
 | --- | --- |
 | `manifest.json` | 插件名称、入口和适用版本 |
 | `index.html` | 按钮和状态提示 |
-| `panel.js` | 按钮事件和操作结果 |
+| `panel.js` | 按钮事件、序列访问历史和操作结果 |
 | `premiere.js` | 读取 Premiere 时间轴，应用修剪或移动 |
 | `sync.js` | 计算同步位置和检查可用空间 |
 | `compact.js` | 计算收拢范围和安全移动距离 |
