@@ -3,6 +3,12 @@ function byStart(a, b) {
   return a.start < b.start ? -1 : 1;
 }
 
+function overlaps(start, end, span) {
+  const overlapStart = start > span.start ? start : span.start;
+  const overlapEnd = end < span.end ? end : span.end;
+  return overlapStart < overlapEnd;
+}
+
 function planCompact(selected, obstacles, frame) {
   // Close gaps between occupied ranges. Clips inside a range keep their relative timing.
   const ranges = [];
@@ -19,18 +25,25 @@ function planCompact(selected, obstacles, frame) {
   const hasGaps = ranges.length > 1;
   if (!hasGaps) return { moves, hasGaps };
 
-  const sortedObstacles = obstacles.slice().sort(byStart);
+  const obstaclesByTrack = new Map();
+  for (const obstacle of obstacles.slice().sort(byStart)) {
+    const trackObstacles = obstaclesByTrack.get(obstacle.track);
+    if (trackObstacles) trackObstacles.push(obstacle);
+    else obstaclesByTrack.set(obstacle.track, [obstacle]);
+  }
   let previousEnd = ranges[0].end;
 
   for (const { start, end, clips } of ranges.slice(1)) {
-    const tracks = new Set(clips.map(clip => clip.track));
     let limit = previousEnd;
-    for (const obstacle of sortedObstacles) {
-      if (obstacle.start > start) break;
-      // A title or music bed can still cover this range after it moves left.
-      const coversRange = obstacle.track && !tracks.has(obstacle.track) && obstacle.end >= end;
-      const boundary = coversRange ? obstacle.start : obstacle.end;
-      if (boundary > limit) limit = boundary;
+    for (const clip of clips) {
+      const offsetInRange = clip.start - start;
+      // A move stays on this clip's track, even when other selected clips move with it.
+      for (const obstacle of obstaclesByTrack.get(clip.track) ?? []) {
+        if (obstacle.start >= clip.end || limit >= start) break;
+        if (overlaps(limit + offsetInRange, clip.end, obstacle)) {
+          limit = obstacle.end - offsetInRange;
+        }
+      }
     }
     let offset = 0n;
     if (start > limit && !clips.some(clip => clip.hasTransition)) {

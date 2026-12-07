@@ -133,25 +133,21 @@ async function compactSelection(ppro, project, sequence, onReady) {
   const clips = timeline.tracks.flatMap(track => track.clips);
   const selected = clips.filter(clip => clip.selected);
   if (!selected.length) return null;
-  const obstacles = clips.filter(clip => !clip.selected);
-  const { CLIP, TRANSITION } = ppro.Constants.TrackItemType;
+  const movingTracks = new Set(selected.map(clip => clip.track));
+  const obstacles = clips.filter(clip => !clip.selected && movingTracks.has(clip.track));
+  const { TRANSITION } = ppro.Constants.TrackItemType;
 
-  for (const track of timeline.tracks) {
+  for (const track of movingTracks) {
     const items = await track.raw.getTrackItems(TRANSITION, false);
     for (const item of items) {
       const transition = await readRange(item);
-      obstacles.push(transition);
+      obstacles.push({ ...transition, track });
       for (const clip of track.clips) {
         if (clip.selected && transition.start <= clip.end && transition.end >= clip.start) {
           clip.hasTransition = true;
         }
       }
     }
-  }
-  const captionCount = await sequence.getCaptionTrackCount();
-  for (let index = 0; index < captionCount; index++) {
-    const track = await sequence.getCaptionTrack(index);
-    for (const item of await track.getTrackItems(CLIP, false)) obstacles.push(await readRange(item));
   }
   const { moves, hasGaps } = planCompact(selected, obstacles, timeline.frame);
   if (!moves.length) return { moved: 0, hasGaps };

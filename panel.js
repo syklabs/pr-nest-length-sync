@@ -46,5 +46,5 @@ bind(compact, '正在收拢…', selectClips, '收拢失败。', async (project,
   const result = await compactSelection(ppro, project, sequence, startWorking);
   if (result === null) return selectClips;
   if (result.moved) return `已向左收拢 ${result.moved} 个片段。`;
-  return result.hasGaps ? '有空隙，但受轨道片段、转场或整帧限制。' : '选中片段之间没有空隙。';
+  return result.hasGaps ? '有空隙，但受同轨片段、转场或整帧限制。' : '选中片段之间没有空隙。';
 });
